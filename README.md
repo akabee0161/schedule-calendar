@@ -1,91 +1,53 @@
-# Family Calendar Dashboard
+# schedule-calendar
 
-家族向けのシンプルなカレンダー・ダッシュボードです。日本の祝日や家族の予定がひと目で分かり、UI から予定の追加・編集・削除ができます。
+家族の予定を1つの画面で見て、その場で書きこめるカレンダーのWebアプリです。自宅で使うために作り、同じコードから家族用と個人用の2つを動かしています。
 
-同一コードベースから **2 つの独立したスタック**（家族共有用 / 個人用）を AWS 上にデプロイできる構成になっています。データはスタックごとに完全分離されます。
+*A calendar web app for sharing family plans on one screen. The same code runs two separate calendars, one for the family and one personal. → [English README](README.en.md)*
 
-## 技術スタック
+## できること
 
-- **Frontend**: React (Vite), TypeScript, Tailwind CSS
-- **Backend**: AWS AppSync (GraphQL), Amazon DynamoDB
-- **日付処理**: date-fns, @holiday-jp/holiday_jp
-- **Infrastructure**: AWS CDK v2 (TypeScript) - S3 + CloudFront + AppSync + DynamoDB
-- **CI/CD**: GitHub Actions
+- 日付を押して、予定を足す・直す・消す。予定は色を選んで色分けできる
+- 誰かが書きこむと、ほかの端末の画面にもすぐ出る
+- 日本の祝日を自動で表示する
+- スマホでは、左右になぞると前後の月へ移る
 
-## ディレクトリ構成
+## 使い方
 
-```text
-├── src/
-│   ├── components/
-│   │   ├── CalendarGrid.tsx      # グリッド表示（日付クリックでモーダルを開く）
-│   │   ├── CalendarHeader.tsx    # 年月表示 + ナビゲーション
-│   │   └── EventModal.tsx        # 予定の追加・編集・削除モーダル
-│   ├── data/
-│   │   └── types.ts             # CalendarEvent 型定義
-│   ├── hooks/
-│   │   ├── useCalendar.ts       # 月ナビゲーション付きカスタムフック
-│   │   └── useCalendarEvents.ts # AppSync CRUD + リアルタイム購読
-│   ├── lib/
-│   │   └── appsync.ts           # GraphQL クライアント + WebSocket 購読
-│   └── utils/
-│       └── calendar.ts          # 日付計算 + 祝日判定ロジック
-├── infra/
-│   ├── graphql/
-│   │   └── schema.graphql       # GraphQL スキーマ
-│   ├── resolvers/               # AppSync JS リゾルバー
-│   │   ├── listEvents.js
-│   │   ├── createEvent.js
-│   │   ├── updateEvent.js
-│   │   ├── deleteEvent.js
-│   │   └── subscriptionPassthrough.js
-│   ├── bin/infra.ts             # CDK エントリーポイント（Family / Personal の 2 スタック）
-│   └── lib/calendar-stack.ts    # S3 + CloudFront + DynamoDB + AppSync スタック定義
-├── .github/workflows/
-│   └── deploy.yml               # GitHub Actions CI/CD
-├── .env.local.sample            # 環境変数テンプレート
-└── README_DEPLOY.md             # デプロイ手順書
-```
+AWS のアカウントと、[AWS CDK](https://docs.aws.amazon.com/cdk/) を使える環境が要ります。
 
-## 予定の管理方法
-
-カレンダーの日付セルをクリックするとモーダルが開きます。
-
-- **追加**: 「＋ 予定を追加」ボタン → タイトル入力 + カラー選択 → 保存
-- **編集**: 予定名の右の「編集」ボタン → 変更 → 保存
-- **削除**: 編集フォームの「削除」ボタン
-
-予定はリアルタイムで同期されます（家族の誰かが更新すると他の端末にも即反映）。
-
-## ローカル開発
+1. [デプロイ手順](README_DEPLOY.md)のとおりに、AWS に置く
+2. 出てきた接続先とキーを `.env.local` に書く（見本は `.env.local.sample`）
+3. 手元で動かす
 
 ```bash
-# 初回セットアップ
-cp .env.local.sample .env.local
-# .env.local の値を cdk deploy の出力に合わせて編集
-
-npm install
+npm ci
 npm run dev
 ```
 
-## デプロイ
+## 開発における工夫など
 
-詳細は [README_DEPLOY.md](README_DEPLOY.md) を参照。
+- **サーバーを持たない:** 画面は S3 と CloudFront、予定は AppSync と DynamoDB に置き、使った分だけの料金で動く
+- **データを混ぜない:** 家族用と個人用は、保存先も接続先も別々に作る。片方だけ消すこともできる
+- **環境もコードで持つ:** AWS の設定は AWS CDK（TypeScript）で書き、同じ形をいつでも作り直せる
 
-`main` ブランチへの push で GitHub Actions が以下を自動実行します:
+## 開発
 
-1. フロントエンドを家族用・個人用 2 種類ビルド (`dist-family/` / `dist-personal/`)
-2. `FamilyCalendarStack` と `PersonalCalendarStack` の両方を CDK でデプロイ
+React と TypeScript、Vite で書いています。Node.js 22.12 以上を使います。
 
-それぞれが独立した S3/CloudFront/DynamoDB/AppSync を持つので、家族用と個人用のデータは完全に分離されます。
+```bash
+npm run build   # 型の検査とビルド
+```
 
-## カレンダーの特徴
+| 場所 | 中身 |
+|---|---|
+| `src/components/` | カレンダーと、予定を書く画面 |
+| `src/hooks/`・`src/lib/` | 予定の読み書きと、変更の受け取り |
+| `infra/` | AWS の設定と、予定を読み書きする API |
 
-- 日本のカレンダー慣習（日曜始まり、曜日: 日月火水木金土）
-- 土曜: 青、日曜・祝日: 赤の色分け
-- 当日セルのハイライト（黄色背景）
-- holiday-jp による祝日自動判定・祝日名表示
-- 予定ラベルの色付き表示（7色プリセット）
-- 楽観的更新で操作が即時反映
-- ヘッダーの年/月セレクトで任意の月にジャンプ（年は今年±1＋表示中の年）
-- モバイルは左右スワイプで前後月に切り替え
-- モバイル表示ではビューポート高（`100dvh`）に応じてセル高を自動調整
+`main` へのマージで、GitHub Actions が2つとも本番に公開します。
+
+## 詳しい文書
+
+- [開発の手引き](docs/development.md)：構成と、予定の扱い方
+- [`README_DEPLOY.md`](README_DEPLOY.md)：AWS に置く手順
+- [`CLAUDE.md`](CLAUDE.md)：Claude が守る決まり
